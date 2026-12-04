@@ -15,6 +15,9 @@ builder.Services.AddSingleton<ClapMusicAnalysisService>();
 builder.Services.AddScoped<SamClapSchemaService>();
 builder.Services.AddSingleton<DjClapContextStore>();
 builder.Services.AddSingleton<DjGroupRoom>();
+// Isolated, development-only TLex ↔ OpenAI Luna rehearsal.
+builder.Services.AddScoped<TLexLunaRehearsal>();
+builder.Services.AddHttpClient("TLexLocal", c => c.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<DjPlaybackCoordinator>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<DjPlaybackCoordinator>());
