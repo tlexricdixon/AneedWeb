@@ -81,3 +81,57 @@ events, not live training updates. Train only after separately exporting and
 curating approved examples; do not use unreviewed conversations as truth.
 The recorder itself is available only through Development routes and the
 loopback API. Delete local JSONL files as desired to remove recorded chats.
+
+
+## TLex V8 ONNX / native generative inference (new)
+
+The .NET 10 API includes `NativeTLex` using ONNX Runtime and the original
+Hugging Face tokenizer (via Tokenizers.DotNet). It is **not** a new pretrained
+model. If weights are missing or hashes or tokenizer golden IDs disagree,
+the language lobe remains unavailable and `/api/chat/message` returns 503.
+
+**Export separately in Colab:** run the `TLex_V8_Native_ONNX_Export.ipynb`
+notebook supplied in the ANEED project conversation. It loads the trained
+`MyDrive/ANEED_LLM/runs/tlex-grounding-08/best.pt` and
+`MyDrive/ANEED_LLM/runs/v4-lab-01/tokenizer.json`, builds an ONNX
+next-token-logits model, and verifies ONNX/PyTorch argmax agreement on three
+input sequences. Retrieve `TLex_V8_Native_Export.zip` from Google Drive.
+
+Extract `model.onnx`, `tokenizer.json`, and `manifest.json` to a
+directory **outside** GitHub, such as `D:\\ANEED_LLM\\tlex-v8-native`.
+In the Baby AI API launch environment:
+
+```powershell
+$env:BabyAi__LanguageBundlePath = "D:\\ANEED_LLM\\tlex-v8-native"
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet run --project Aneed.BabyAi.Api/Aneed.BabyAi.Api.csproj
+```
+
+Check `GET http://127.0.0.1:5088/api/brain/status`: the `language`
+lobe should say ready. Tokenizer mismatch, missing weights, or failed ONNX
+load should keep readiness false.
+
+Generate TLex alone:
+```powershell
+$id = [guid]::NewGuid()
+$chat = @{ sessionId=$id; message="Hello. Can we talk about music?" } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:5088/api/chat/message -Method Post -ContentType application/json -Body $chat
+```
+
+Generate TLex **and then** ask Luna one question, optionally saving both:
+```powershell
+$duet = @{ sessionId=$id; message="What would you like to talk about?"; history=@(); saveTranscript=$true } | ConvertTo-Json -Depth 5
+Invoke-RestMethod http://127.0.0.1:5088/api/lab/duet -Method Post -ContentType application/json -Body $duet
+```
+
+One call = one TLex answer plus one OpenAI answer, **not** unattended looping.
+The recorder is opt-in, saved to JSONL outside the repo. The model uses
+deterministic argmax generation for initial evaluation, bounded at 72
+tokens and constrained to its original 512-token context.
+It was trained on `<DJ_CONTEXT>` task prompts. Plain incoming text is
+wrapped in a simple social-dialogue context and may have poor quality;
+that is a limitation, not evidence of full conversational generality.
+
+**Validation still required:** local restore/build, actual checkpoint export,
+ONNX CPU/Colab parity, tokenizer golden cases, real Nitro inference speed,
+and conversation review. Do not claim TLex is production-ready yet.
