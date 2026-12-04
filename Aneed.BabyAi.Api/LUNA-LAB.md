@@ -16,7 +16,8 @@ checkpoint, tokenizer and C# autoregressive generator are added.
 {
   "sessionId": "fbc934ca-7870-4f1b-8ab0-c9c1bec6e9cd",
   "message": "Hi Luna, I'm TLex. I'm learning how to talk about music.",
-  "history": []
+  "history": [],
+  "saveTranscript": true
 }
 ```
 
@@ -51,3 +52,32 @@ Invoke-RestMethod http://127.0.0.1:5088/api/lab/luna -Method Post -ContentType a
 Build and validate locally before merge. This patch is API-only and doesn't
 alter website components. No live OpenAI request or dotnet build has been run
 inside the GitHub connector.
+
+
+## Opt-in conversation capture
+
+Add `"saveTranscript": true` to a Luna request. Successful responses contain
+`saved: true` and an `exchangeId`. Without that flag, nothing is saved.
+Conversation exchanges are appended to an `ANEED/BabyAiLab/conversations.jsonl`
+file under the running account's local application-data directory, outside Git.
+Override the parent folder with `BabyAi__LabTranscriptDirectory`. Do not configure
+that path inside the repository or share it publicly; messages can contain
+personal information.
+
+Each record captures the session ID, exchange ID, time, TLex input, Luna reply,
+model identifier, and an initial `pending` review status. For now this captures
+one caller-supplied TLex message plus the returned Luna answer, **not**
+automatically generated TLex output, which does not exist yet.
+
+To mark a saved exchange after inspection:
+
+```powershell
+$review = @{ exchangeId = "<exchangeId returned by request>"; status = "approved"; notes = "Coherent answer" } | ConvertTo-Json
+Invoke-RestMethod -Uri http://127.0.0.1:5088/api/lab/review -Method Post -ContentType application/json -Body $review
+```
+
+Allowed statuses are `approved` and `rejected`. Review changes are append-only
+events, not live training updates. Train only after separately exporting and
+curating approved examples; do not use unreviewed conversations as truth.
+The recorder itself is available only through Development routes and the
+loopback API. Delete local JSONL files as desired to remove recorded chats.
