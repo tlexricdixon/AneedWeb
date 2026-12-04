@@ -2,11 +2,11 @@ using System.Collections.Concurrent;
 
 namespace Aneed.BabyAi.Api;
 
-public sealed record DuetRunRequest(int Turns = 20, string Seed = "Hello Luna. Let's talk about music and learning to listen.");
-public sealed record DuetLine(int Turn, string Speaker, string Text, DateTimeOffset AtUtc, Guid? ExchangeId = null);
+public sealed record DuetRunRequest(int Turns = 20, string Seed = "Hello Luna. Let's talk about music and learning to listen.", string Version = "v8");
+public sealed record DuetLine(int Turn, string Speaker, string Text, DateTimeOffset AtUtc, Guid? ExchangeId = null, string[]? Sources = null, bool Repeated = false);
 public sealed record DuetRunStatus(Guid RunId, Guid SessionId, string State, int RequestedTurns,
     int CompletedTurns, DateTimeOffset StartedUtc, DateTimeOffset? FinishedUtc,
-    string? Error, DuetLine[] Lines);
+    string? Error, DuetLine[] Lines, string Version, int RepeatedTLexReplies);
 
 /// <summary>
 /// Bounded, user-triggered local experiment. One run at a time, 10-20 messages total.
@@ -14,7 +14,7 @@ public sealed record DuetRunStatus(Guid RunId, Guid SessionId, string State, int
 /// Never updates model weights or invokes SAM/playback.
 /// </summary>
 public sealed class DuetRuns(
-    NativeTLex tlex, LunaLab luna, LabConversationStore store,
+    NativeTLex tlex, LunaLab luna, LabConversationStore store, V9Context v9,
     IHostApplicationLifetime lifetime, ILogger<DuetRuns> logger)
 {
     private readonly object _sync = new();
@@ -28,6 +28,7 @@ public sealed class DuetRuns(
         public required Guid SessionId;
         public required int RequestedTurns;
         public required DateTimeOffset Started;
+        public required string Version;
         public string State = "running";
         public DateTimeOffset? Finished;
         public string? Error;
@@ -39,9 +40,9 @@ public sealed class DuetRuns(
     {
         status = null; error = null;
         if (request.Turns is < 10 or > 20 || request.Turns % 2 != 0 ||
-            string.IsNullOrWhiteSpace(request.Seed) || request.Seed.Length > 600)
+            string.IsNullOrWhiteSpace(request.Seed) || request.Seed.Length > 600 || request.Version is not ("v8" or "v9"))
         {
-            error = "Turns must be an even number from 10 to 20 and seed must be 1-600 characters.";
+            error = "Turns must be even from 10 to 20, seed 1-600 characters, version v8 or v9.";
             return false;
         }
         if (!tlex.Ready || !luna.Configured)
@@ -63,7 +64,8 @@ public sealed class DuetRuns(
             }
             run = new Run {
                 Id = Guid.NewGuid(), SessionId = Guid.NewGuid(),
-                RequestedTurns = request.Turns, Started = DateTimeOffset.UtcNow
+                RequestedTurns = request.Turns, Started = DateTimeOffset.UtcNow,
+                Version = request.Version
             };
             _runs[run.Id] = run;
             _active = run.Id;
@@ -94,7 +96,8 @@ public sealed class DuetRuns(
     {
         lock (run.Sync)
             return new(run.Id, run.SessionId, run.State, run.RequestedTurns,
-                run.Lines.Count, run.Started, run.Finished, run.Error, run.Lines.ToArray());
+                run.Lines.Count, run.Started, run.Finished, run.Error, run.Lines.ToArray(),
+                run.Version, run.Lines.Count(x => x.Speaker == "TLex" && x.Repeated));
     }
 
     private async Task ExecuteAsync(Run run, string seed)
@@ -106,6 +109,7 @@ public sealed class DuetRuns(
         var ct = linked.Token;
         var input = seed;
         var dialogue = new List<LunaLine>();
+        var priorTLex = new List<string>();
         try
         {
             for (var pair = 0; pair < run.RequestedTurns / 2; pair++)
@@ -113,12 +117,17 @@ public sealed class DuetRuns(
                 ct.ThrowIfCancellationRequested();
                 // Pass the most recent dialogue to TLex instead of resetting context each round.
                 var recent = dialogue.TakeLast(6).ToArray();
-                var (tlexReply, _) = await tlex.GenerateAsync(input, ct, recent);
+                var context = run.Version == "v9" ? v9.Build(seed, input, recent, priorTLex, ct) : null;
+                var (tlexReply, _) = await tlex.GenerateAsync(context?.Text ?? input, ct,
+                    context is null ? recent : null);
+                var repeated = priorTLex.Any(x => string.Equals(x.Trim(), tlexReply.Trim(), StringComparison.OrdinalIgnoreCase));
+                priorTLex.Add(tlexReply);
                 var tlexLine = new LunaLine("TLex", tlexReply);
                 var lunaRequest = new LunaExchangeRequest(run.SessionId, tlexReply,
                     dialogue.TakeLast(10).ToArray(), SaveTranscript: true);
                 lock (run.Sync)
-                    run.Lines.Add(new DuetLine(pair * 2 + 1, "TLex", tlexReply, DateTimeOffset.UtcNow));
+                    run.Lines.Add(new DuetLine(pair * 2 + 1, "TLex", tlexReply, DateTimeOffset.UtcNow,
+                        Sources: context?.Sources, Repeated: repeated));
                 dialogue.Add(tlexLine);
                 // The recent history is supplied without the current TLex message (passed separately).
                 var lunaReply = await luna.ReplyAsync(lunaRequest, ct);
