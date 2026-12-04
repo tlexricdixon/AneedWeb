@@ -9,6 +9,7 @@ builder.Services.AddSingleton<Brain>();
 builder.Services.AddHealthChecks();
 builder.Services.AddHttpClient("OpenAI-Luna", client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddSingleton<LunaLab>();
+builder.Services.AddSingleton<LabConversationStore>();
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 32768);
 var app = builder.Build();
 
@@ -37,12 +38,13 @@ app.MapPost("/api/chat/message", (ChatRequest request) => Result(Brain.Chat(requ
 if (app.Environment.IsDevelopment())
 {
     // Explicit human-triggered laboratory endpoint only. No TLex generative fallback.
-    app.MapPost("/api/lab/luna", async (LunaExchangeRequest request, LunaLab luna, CancellationToken ct) =>
+    app.MapPost("/api/lab/luna", async (LunaExchangeRequest request, LunaLab luna, LabConversationStore store, CancellationToken ct) =>
     {
         try
         {
             var reply = await luna.ReplyAsync(request, ct);
-            return Results.Ok(reply);
+            Guid? exchangeId = request.SaveTranscript ? await store.SaveAsync(request, reply, ct) : null;
+            return Results.Ok(new { reply.SessionId, reply.Speaker, reply.Reply, reply.Model, ExchangeId = exchangeId, Saved = exchangeId.HasValue });
         }
         catch (ArgumentException) { return Results.BadRequest(new Failure("invalid_request", "Invalid Luna lab request.")); }
         catch (InvalidOperationException) { return Results.Problem("Luna API key is not configured.", statusCode: 503); }
@@ -50,6 +52,11 @@ if (app.Environment.IsDevelopment())
         catch (HttpRequestException) { return Results.Problem("Luna provider request failed.", statusCode: 502); }
         catch (System.Text.Json.JsonException) { return Results.Problem("Luna provider response was invalid.", statusCode: 502); }
         catch (InvalidDataException) { return Results.Problem("Luna provider response was invalid.", statusCode: 502); }
+    });
+    app.MapPost("/api/lab/review", async (LabReviewRequest review, LabConversationStore store, CancellationToken ct) =>
+    {
+        try { await store.AddReviewAsync(review, ct); return Results.Ok(new { saved = true }); }
+        catch (ArgumentException) { return Results.BadRequest(new Failure("invalid_review", "Review requires a valid exchangeId and approved/rejected status.")); }
     });
 }
 
