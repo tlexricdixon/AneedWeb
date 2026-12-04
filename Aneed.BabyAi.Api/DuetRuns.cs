@@ -131,7 +131,9 @@ public sealed class DuetRuns(
                 dialogue.Add(tlexLine);
                 // The recent history is supplied without the current TLex message (passed separately).
                 var lunaReply = await luna.ReplyAsync(lunaRequest, ct);
-                var exchangeId = await store.SaveAsync(lunaRequest, lunaReply, ct);
+                var exchangeId = await store.SaveAsync(lunaRequest, lunaReply, ct,
+                    experimentVersion: run.Version, turn: pair * 2 + 1,
+                    sources: context?.Sources, repeated: repeated);
                 lock (run.Sync)
                     run.Lines.Add(new DuetLine(pair * 2 + 2, "Luna",
                         lunaReply.Reply, DateTimeOffset.UtcNow, exchangeId));
