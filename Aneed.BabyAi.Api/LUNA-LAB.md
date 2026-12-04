@@ -177,3 +177,44 @@ The native generator receives a compact, bounded excerpt of recent exchanges
 as `Prior dialogue` in its familiar `<DJ_CONTEXT>` prompt. The original
 V8 has a small 512-token context and was not trained for lengthy back-and-forth,
 so drift, repetition, or early failed runs are research findings, not surprises.
+
+## V9 experimental orchestration (no V9 weights yet)
+
+`version: "v9"` activates a **new read-only conversation context composer**,
+while retaining the exact trained TLex V8 ONNX weights. The experiment:
+- reads the seed as a persistent topic, provides a short speaker-labelled
+  excerpt of previous dialogue, and explicitly reminds TLex what she already said
+- searches the verified music catalog by **literal artist/title/descriptor
+  overlap**; only strong hits go into the prompt with song names and IDs
+- predicts trained intent labels for the current Luna line, including selected
+  signals at probability >= 0.65; labels are diagnostic hints, not facts
+- records source IDs/intent labels and exact repeated TLex messages per run
+  and in every JSONL exchange event
+- keeps the existing V8 run behavior unchanged for side-by-side comparison
+
+This does **not** yet wire the emotion lobe into conversational inference,
+perform semantic CLAP text embedding search, train new weights, create memory,
+or produce a personality model. Nothing is automatically approved for training.
+
+### Test V8 control and V9 experiment with the same seed
+
+```powershell
+$base = "http://127.0.0.1:5088"
+$seed = "Hi TLex! Can we talk about the music of Linkin Park and what makes a good radio DJ?"
+foreach ($version in @("v8","v9")) {
+  $body = @{ turns = 20; seed = $seed; version = $version } | ConvertTo-Json
+  $run = Invoke-RestMethod "$base/api/lab/duet-runs" -Method Post -ContentType application/json -Body $body
+  Write-Host "$version run $($run.runId)"
+  do {
+    Start-Sleep -Seconds 2
+    $status = Invoke-RestMethod "$base/api/lab/duet-runs/$($run.runId)"
+  } while ($status.state -eq "running")
+  $status | Select-Object version,state,completedTurns,repeatedTLexReplies
+}
+```
+
+Runs happen **sequentially**, not concurrently; one 20-turn run makes up to
+10 billable OpenAI API requests. The repeated-response score measures exact
+duplicates among TLex's own replies. It does not prove comprehension or
+reasoning improvement; inspect transcript quality and the recorded sources.
+The service must be restarted after pulling and building the new version.
