@@ -5,6 +5,7 @@ builder.WebHost.UseUrls(builder.Configuration["BabyAi:ListenUrl"] ?? "http://127
 builder.Services.Configure<BrainOptions>(builder.Configuration.GetSection("BabyAi"));
 builder.Services.AddSingleton<MusicLobe>();
 builder.Services.AddSingleton<DenseMath>();
+builder.Services.AddSingleton<NativeTLex>();
 builder.Services.AddSingleton<Brain>();
 builder.Services.AddHealthChecks();
 builder.Services.AddHttpClient("OpenAI-Luna", client => client.Timeout = TimeSpan.FromSeconds(45));
@@ -33,7 +34,20 @@ foreach (var prefix in new[] { "/api", "/v1" })
     group.MapGet("/music/search", (string q,int? limit,Brain brain,CancellationToken ct) => Result(brain.Infer(new("search",Text:q,Limit:limit??10),ct)));
 }
 app.MapPost("/api/brain/infer", (InferRequest request,Brain brain,CancellationToken ct) => Result(brain.Infer(request,ct)));
-app.MapPost("/api/chat/message", (ChatRequest request) => Result(Brain.Chat(request)));
+app.MapPost("/api/chat/message", async (ChatRequest request, NativeTLex tlex, CancellationToken ct) =>
+{
+    if (request.SessionId == Guid.Empty || string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 1200)
+        return Results.BadRequest(new Failure("invalid_request", "Supply a valid session ID and 1–1200 characters."));
+    if (!tlex.Ready)
+        return Results.Json(new Failure("lobe_unavailable", tlex.Detail), statusCode: 503);
+    try
+    {
+        var (text, tokens) = await tlex.GenerateAsync(request.Message, ct);
+        return Results.Ok(new { request.SessionId, speaker = "TLex", reply = text, model = "TLex V8 native", generatedTokens = tokens });
+    }
+    catch (ArgumentException) { return Results.BadRequest(new Failure("invalid_request", "TLex prompt exceeds model context.")); }
+    catch (InvalidDataException) { return Results.Problem("TLex generation failed; check logs.", statusCode: 503); }
+});
 
 if (app.Environment.IsDevelopment())
 {
@@ -52,6 +66,32 @@ if (app.Environment.IsDevelopment())
         catch (HttpRequestException) { return Results.Problem("Luna provider request failed.", statusCode: 502); }
         catch (System.Text.Json.JsonException) { return Results.Problem("Luna provider response was invalid.", statusCode: 502); }
         catch (InvalidDataException) { return Results.Problem("Luna provider response was invalid.", statusCode: 502); }
+    });
+    // One explicit local experiment: real TLex V8 generates, then OpenAI Luna answers.
+    // No unattended autonomous loop, no playback, and no implicit transcript saving.
+    app.MapPost("/api/lab/duet", async (LunaExchangeRequest request, NativeTLex tlex,
+        LunaLab luna, LabConversationStore store, CancellationToken ct) =>
+    {
+        if (!tlex.Ready)
+            return Results.Json(new Failure("lobe_unavailable", tlex.Detail), statusCode: 503);
+        if (request.SessionId == Guid.Empty || string.IsNullOrWhiteSpace(request.Message) ||
+            request.Message.Length > 1200 || (request.History?.Length ?? 0) > 12)
+            return Results.BadRequest(new Failure("invalid_request", "Supply a session ID and message under 1200 characters."));
+        try
+        {
+            var (tlexReply, tokens) = await tlex.GenerateAsync(request.Message, ct);
+            var replyRequest = new LunaExchangeRequest(request.SessionId, tlexReply, request.History, request.SaveTranscript);
+            var reply = await luna.ReplyAsync(replyRequest, ct);
+            var exchangeId = request.SaveTranscript ? await store.SaveAsync(replyRequest, reply, ct) : (Guid?)null;
+            return Results.Ok(new { request.SessionId, tlex = tlexReply, tlexTokens = tokens,
+                luna = reply.Reply, lunaModel = reply.Model, exchangeId, saved = exchangeId.HasValue });
+        }
+        catch (ArgumentException) { return Results.BadRequest(new Failure("invalid_request", "Invalid duet request.")); }
+        catch (InvalidOperationException) { return Results.Problem("Luna API key is not configured.", statusCode: 503); }
+        catch (OperationCanceledException) { return Results.Problem("Request cancelled.", statusCode: 504); }
+        catch (HttpRequestException) { return Results.Problem("Luna provider request failed.", statusCode: 502); }
+        catch (System.Text.Json.JsonException) { return Results.Problem("Provider response was invalid.", statusCode: 502); }
+        catch (InvalidDataException) { return Results.Problem("Model response was invalid.", statusCode: 502); }
     });
     app.MapPost("/api/lab/review", async (LabReviewRequest review, LabConversationStore store, CancellationToken ct) =>
     {
