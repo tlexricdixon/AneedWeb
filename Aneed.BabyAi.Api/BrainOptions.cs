@@ -8,4 +8,5 @@ public sealed class BrainOptions
     public string? EmotionPath { get; set; }
     public string? IntentPath { get; set; }
     public bool PreferGpu { get; set; }
+    public string? LanguageBundlePath { get; set; }
 }
