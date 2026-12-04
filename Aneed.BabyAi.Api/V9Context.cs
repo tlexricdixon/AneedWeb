@@ -19,7 +19,7 @@ public sealed class V9Context(MusicLobe music, Brain brain)
 
         var facts = new List<string>();
         var sources = new List<string>();
-        var cleanTopic = Clean(topic, 160);
+        var cleanTopic = Clean(topic, 90);
         // The searcher matches artist/title/CLAP descriptions by literal word overlap.
         // It is NOT natural-language semantic CLAP search. Only show strong matches.
         if (music.Ready && cleanTopic.Length > 0)
@@ -27,7 +27,7 @@ public sealed class V9Context(MusicLobe music, Brain brain)
             var hits = music.Search(cleanTopic, 3, ct);
             foreach (var hit in hits.Where(x => x.Score >= 1.5))
             {
-                facts.Add($"Catalog: {Clean(hit.Artist, 48)} - {Clean(hit.Title, 60)}.");
+                facts.Add($"Catalog: {Clean(hit.Artist, 36)} - {Clean(hit.Title, 48)}.");
                 sources.Add($"catalog:{hit.AneedId}");
             }
         }
@@ -48,9 +48,9 @@ public sealed class V9Context(MusicLobe music, Brain brain)
             facts.Add("No verified song or intent evidence for this turn.");
 
         // Preserve speaker roles without turning other models' statements into trusted facts.
-        var prior = history.TakeLast(4).Select(line =>
-            $"{Clean(line.Speaker, 8)}: {Clean(line.Text, 90)}");
-        var noRepeat = priorTLexReplies.TakeLast(3).Select(x => Clean(x, 80))
+        var prior = history.TakeLast(2).Select(line =>
+            $"{Clean(line.Speaker, 8)}: {Clean(line.Text, 65)}");
+        var noRepeat = priorTLexReplies.TakeLast(2).Select(x => Clean(x, 55))
             .Where(x => x.Length > 0).ToArray();
 
         var prompt =
@@ -58,11 +58,11 @@ public sealed class V9Context(MusicLobe music, Brain brain)
             "Tone: warm and curious\n" +
             "Intent: respond_to_listener\n" +
             "Topic: " + cleanTopic + "\n" +
-            "Known facts: " + string.Join(" ", facts.Take(3)) + "\n" +
+            "Known facts: " + string.Join(" ", facts.Take(2)) + "\n" +
             "Prior dialogue: " + (history.Count == 0 ? "(none)" : string.Join(" | ", prior)) + "\n" +
             "Avoid repeating: " + (noRepeat.Length == 0 ? "(none)" : string.Join(" | ", noRepeat)) + "\n" +
             "Capability: Can discuss catalog evidence only; no queue or playback actions.\n" +
-            "Listener: " + Clean(listener, 450) + "\n<DJ_REPLY>";
+            "Listener: " + Clean(listener, 180) + "\n<DJ_REPLY>";
         return new V9Prompt(prompt, sources.ToArray());
     }
 }
