@@ -21,13 +21,17 @@ public sealed class V9Context(MusicLobe music, Brain brain)
         var sources = new List<string>();
         var cleanTopic = Clean(topic, 90);
         // The searcher matches artist/title/CLAP descriptions by literal word overlap.
-        // It is NOT natural-language semantic CLAP search. Only show strong matches.
+        // It is NOT natural-language semantic CLAP search. Only show exact named matches.
         if (music.Ready && cleanTopic.Length > 0)
         {
-            var hits = music.Search(cleanTopic, 3, ct);
+            var hits = music.Search(cleanTopic, 50, ct);
             // Ground the emotional hint in the *matched recording's* trained CLAP features.
             // Not a judgement about the human listener's emotional state.
-            var hit = hits.FirstOrDefault(x => x.Score >= 1.5);
+            var hit = hits.FirstOrDefault(x =>
+                (x.Artist.Length >= 4 &&
+                 cleanTopic.Contains(x.Artist, StringComparison.OrdinalIgnoreCase)) ||
+                (x.Title.Length >= 8 &&
+                 cleanTopic.Contains(x.Title, StringComparison.OrdinalIgnoreCase)));
             if (hit is not null)
             {
                 facts.Add($"Catalog: {Clean(hit.Artist, 36)} - {Clean(hit.Title, 48)}.");
