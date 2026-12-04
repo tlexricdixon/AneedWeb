@@ -28,6 +28,15 @@ Endpoints (loopback-only; no authenticated public interface):
 - `GET /v1/music/similar/{aneedId}?limit=5` — actual 512-dimensional CLAP cosine retrieval
 - `GET /v1/music/search?q=...&limit=10` — V13 metadata/descriptor term overlap
 
-**Scope:** This is the first working native C# music lobe. It does not claim to load the trained scikit-learn models: their `.joblib` format is Python-specific. We must export their learned coefficients/MLP parameters and TF-IDF vocabulary into a versioned neutral representation from the *existing Colab training notebooks*, then implement and validate inference parity in .NET. No Python services, and no Python converter running at home. The conversational model must be demonstrated before exposing chat; no fake template-based 'AI' endpoint is added. SAM queue actions remain disabled.
+## Native inference
+
+Default URL: `http://127.0.0.1:5088`. `/health` is liveness; `/api/brain/status` reports capabilities and model readiness. Set `BabyAi__EmotionPath` and `BabyAi__IntentPath` to v1 JSON exports. See [Colab export cell and format](COLAB-EXPORT.md). Restart after installing artifacts. CPU is default. `BabyAi__PreferGpu=true` optionally uses ILGPU CUDA for dense transforms; missing driver/device falls back to CPU. TF-IDF, cosine retrieval and orchestration are CPU operations. No proven TLex generator/tokenizer is bundled.
+
+- `GET /api/music/similar/{aneedId}?limit=5` and `GET /api/music/search?q=artist&limit=10`: ranked catalog matches. Limits 1–25. Search is lexical, not generative.
+- `POST /api/brain/infer`: e.g. `{"operation":"emotion","aneedId":"00000000-0000-0000-0000-000000000001"}`. `lookup`, `similar`, and `emotion` take recording UUIDs; `intent` and `search` take `text`. Optional `sessionId` UUID and `limit`. Success returns `{operation,sessionId,aneedId,songs,predictions}`. Each prediction carries label, meaning, probability and threshold decision. No dialogue or persistent listener state. SAM IDs are not recording IDs.
+- `POST /api/chat/message`: `{sessionId,message}`; valid requests return 503 until a verified native generative lobe exists. No external fallback.
+- Semantic errors use `{code,message}` with 400 for invalid requests, 404 for unknown recordings and 503 for unavailable lobes. Invalid JSON/types are rejected by ASP.NET Core. No playback/queue operations exist.
+
+Run `dotnet test tests/Aneed.BabyAi.Tests` for native fixture coverage. Real-weight checks require the original catalog/manifest and notebook-generated portable exports with reference predictions. Keep private catalogs and weights outside the source tree.
 
 The current repository also has an ASP.NET Core website. This folder is a **separate** executable service; do not put its endpoints in the public website. Keep its listener bound to loopback, and later add explicit authenticated integration from AneedWeb.
