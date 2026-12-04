@@ -21,6 +21,8 @@
     <Compile Remove="tests/**/*.cs" />
     <Compile Remove="Aneed.ContentEnrichment/**/*.cs" />
     <Compile Remove="tools/**/*.cs" />
+    <Compile Remove="Aneed.BabyAi.Api/**/*.cs" />
+    <Content Remove="Aneed.BabyAi.Api/**" />
     <Content Remove="tests/**" />
   </ItemGroup>
 
