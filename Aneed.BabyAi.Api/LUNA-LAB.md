@@ -24,8 +24,8 @@ checkpoint, tokenizer and C# autoregressive generator are added.
 Returns `{ "sessionId": "...", "speaker": "Luna", "reply": "...", "model": "..." }`.
 Set `OPENAI_API_KEY` in the server's environment first. Optional
 `BabyAi__LunaModel` selects an API model that your account can access,
-defaulting to the existing ANEED DJ Studio choice `gpt-5.4-mini`.
-The "Luna" name is a *character*, not an assumed API model identifier.
+defaulting to `gpt-6-luna`.
+Luna is the character and `gpt-6-luna` is the actual OpenAI API model identifier.
 
 This is **not** an autonomous two-model loop. You can send TLex's output to
 Luna manually now, and wire actual local TLex generation later. No model
