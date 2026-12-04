@@ -25,10 +25,24 @@ public sealed class V9Context(MusicLobe music, Brain brain)
         if (music.Ready && cleanTopic.Length > 0)
         {
             var hits = music.Search(cleanTopic, 3, ct);
-            foreach (var hit in hits.Where(x => x.Score >= 1.5))
+            // Ground the emotional hint in the *matched recording's* trained CLAP features.
+            // Not a judgement about the human listener's emotional state.
+            var hit = hits.FirstOrDefault(x => x.Score >= 1.5);
+            if (hit is not null)
             {
                 facts.Add($"Catalog: {Clean(hit.Artist, 36)} - {Clean(hit.Title, 48)}.");
                 sources.Add($"catalog:{hit.AneedId}");
+                var emotion = brain.Infer(new InferRequest("emotion", AneedId: hit.AneedId), ct);
+                if (emotion.Status == 200 && emotion.Body is InferResult song &&
+                    song.Predictions is { Length: > 0 } labels)
+                {
+                    foreach (var feeling in labels.Where(x => x.Selected && x.Probability >= 0.65)
+                        .OrderByDescending(x => x.Probability).Take(1))
+                    {
+                        facts.Add($"Song emotion hint: {Clean(feeling.Label, 35)}.");
+                        sources.Add($"emotion:{feeling.Label}");
+                    }
+                }
             }
         }
         // Selected trained intent predictions are hints, not guaranteed facts.
@@ -58,7 +72,7 @@ public sealed class V9Context(MusicLobe music, Brain brain)
             "Tone: warm and curious\n" +
             "Intent: respond_to_listener\n" +
             "Topic: " + cleanTopic + "\n" +
-            "Known facts: " + string.Join(" ", facts.Take(2)) + "\n" +
+            "Known facts: " + string.Join(" ", facts.Take(3)) + "\n" +
             "Prior dialogue: " + (history.Count == 0 ? "(none)" : string.Join(" | ", prior)) + "\n" +
             "Avoid repeating: " + (noRepeat.Length == 0 ? "(none)" : string.Join(" | ", noRepeat)) + "\n" +
             "Capability: Can discuss catalog evidence only; no queue or playback actions.\n" +
