@@ -4,7 +4,8 @@ namespace Aneed.BabyAi.Api;
 
 public sealed record LabExchangeRecord(
     Guid SessionId, Guid ExchangeId, DateTimeOffset TimestampUtc,
-    string TLexMessage, string LunaReply, string LunaModel, string ReviewStatus);
+    string TLexMessage, string LunaReply, string LunaModel, string ReviewStatus,
+    string? ExperimentVersion = null, int? Turn = null, string[]? Sources = null, bool? Repeated = null);
 public sealed record LabReviewRecord(Guid ExchangeId, DateTimeOffset TimestampUtc, string Status, string? Notes);
 public sealed record LabReviewRequest(Guid ExchangeId, string Status, string? Notes = null);
 
@@ -22,11 +23,13 @@ public sealed class LabConversationStore(IConfiguration configuration)
 
     public string DirectoryPath => Path.GetDirectoryName(FilePath)!;
 
-    public async Task<Guid> SaveAsync(LunaExchangeRequest request, LunaExchangeResponse reply, CancellationToken ct)
+    public async Task<Guid> SaveAsync(LunaExchangeRequest request, LunaExchangeResponse reply, CancellationToken ct,
+        string? experimentVersion = null, int? turn = null, string[]? sources = null, bool? repeated = null)
     {
         var exchangeId = Guid.NewGuid();
         var record = new LabExchangeRecord(request.SessionId, exchangeId, DateTimeOffset.UtcNow,
-            request.Message, reply.Reply, reply.Model, "pending");
+            request.Message, reply.Reply, reply.Model, "pending",
+            experimentVersion, turn, sources, repeated);
         await AppendAsync(new { type = "exchange", value = record }, ct);
         return exchangeId;
     }
