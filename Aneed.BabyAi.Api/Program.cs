@@ -7,6 +7,8 @@ builder.Services.AddSingleton<MusicLobe>();
 builder.Services.AddSingleton<DenseMath>();
 builder.Services.AddSingleton<Brain>();
 builder.Services.AddHealthChecks();
+builder.Services.AddHttpClient("OpenAI-Luna", client => client.Timeout = TimeSpan.FromSeconds(45));
+builder.Services.AddSingleton<LunaLab>();
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 32768);
 var app = builder.Build();
 
@@ -31,5 +33,25 @@ foreach (var prefix in new[] { "/api", "/v1" })
 }
 app.MapPost("/api/brain/infer", (InferRequest request,Brain brain,CancellationToken ct) => Result(brain.Infer(request,ct)));
 app.MapPost("/api/chat/message", (ChatRequest request) => Result(Brain.Chat(request)));
+
+if (app.Environment.IsDevelopment())
+{
+    // Explicit human-triggered laboratory endpoint only. No TLex generative fallback.
+    app.MapPost("/api/lab/luna", async (LunaExchangeRequest request, LunaLab luna, CancellationToken ct) =>
+    {
+        try
+        {
+            var reply = await luna.ReplyAsync(request, ct);
+            return Results.Ok(reply);
+        }
+        catch (ArgumentException) { return Results.BadRequest(new Failure("invalid_request", "Invalid Luna lab request.")); }
+        catch (InvalidOperationException) { return Results.Problem("Luna API key is not configured.", statusCode: 503); }
+        catch (OperationCanceledException) { return Results.Problem("Request cancelled or timed out.", statusCode: 504); }
+        catch (HttpRequestException) { return Results.Problem("Luna provider request failed.", statusCode: 502); }
+        catch (System.Text.Json.JsonException) { return Results.Problem("Luna provider response was invalid.", statusCode: 502); }
+        catch (InvalidDataException) { return Results.Problem("Luna provider response was invalid.", statusCode: 502); }
+    });
+}
+
 
 app.Run();
