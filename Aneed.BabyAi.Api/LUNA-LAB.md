@@ -185,7 +185,7 @@ while retaining the exact trained TLex V8 ONNX weights. The experiment:
 - reads the seed as a persistent topic, provides a short speaker-labelled
   excerpt of previous dialogue, and explicitly reminds TLex what she already said
 - searches the verified music catalog by **literal artist/title/descriptor
-  overlap**; only strong hits go into the prompt with song names and IDs
+  overlap**; only artist/title names explicitly present in the supplied topic go into the prompt with song names and IDs
 - when a strong catalog match is found, checks its CLAP-derived trained song-emotion labels (this is **not** a listener emotion estimate)
 - predicts trained intent labels for the current Luna line, including selected
   signals at probability >= 0.65; labels are diagnostic hints, not facts
