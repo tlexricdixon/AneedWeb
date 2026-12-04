@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Aneed.BabyAi.Api;
 
 public sealed record LunaLine(string Speaker, string Text);
-public sealed record LunaExchangeRequest(Guid SessionId, string Message, LunaLine[]? History = null);
+public sealed record LunaExchangeRequest(Guid SessionId, string Message, LunaLine[]? History = null, bool SaveTranscript = false);
 public sealed record LunaExchangeResponse(Guid SessionId, string Speaker, string Reply, string Model);
 
 /// <summary>
