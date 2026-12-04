@@ -135,3 +135,45 @@ that is a limitation, not evidence of full conversational generality.
 **Validation still required:** local restore/build, actual checkpoint export,
 ONNX CPU/Colab parity, tokenizer golden cases, real Nitro inference speed,
 and conversation review. Do not claim TLex is production-ready yet.
+
+## Bedtime bounded duet: 10–20 messages
+
+This local experiment starts only after one explicit POST. It then runs **10–20
+individual speaker messages**, alternating TLex and Luna. The number must be even:
+`20` means 10 TLex responses and 10 billable Luna API responses. Each completed
+pair is immediately saved as a pending-review event in the existing local JSONL
+conversation file. No automatic training occurs.
+
+Start with the API running in Development and all native model settings loaded:
+
+```powershell
+$body = @{ turns = 20; seed = "Hi TLex, let's talk about songs, feelings, and what makes a good DJ." } | ConvertTo-Json
+$run = Invoke-RestMethod http://127.0.0.1:5088/api/lab/duet-runs -Method Post -ContentType application/json -Body $body
+$run | Format-List RunId, State, RequestedTurns
+# You can close this terminal after the request returns; keep the API server running.
+```
+
+Check it later (save the run ID):
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:5088/api/lab/duet-runs/$($run.runId)" |
+    ConvertTo-Json -Depth 6
+```
+
+Stop a run if needed:
+
+```powershell
+Invoke-RestMethod "http://127.0.0.1:5088/api/lab/duet-runs/$($run.runId)/cancel" -Method Post
+```
+
+The status includes `state` (running/completed/failed/cancelled), completed
+message count, exchanges and any error. Only one run can run at a time. Each
+run has a 30-minute maximum, no retries, and at most 10 OpenAI replies.
+If the server stops, the run stops; previously completed pairs remain saved.
+A live run's state is in process memory and does **not** survive an API restart.
+No generic public access is exposed, and no model weights are updated.
+
+The native generator receives a compact, bounded excerpt of recent exchanges
+as `Prior dialogue` in its familiar `<DJ_CONTEXT>` prompt. The original
+V8 has a small 512-token context and was not trained for lengthy back-and-forth,
+so drift, repetition, or early failed runs are research findings, not surprises.
