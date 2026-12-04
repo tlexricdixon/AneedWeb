@@ -186,13 +186,14 @@ while retaining the exact trained TLex V8 ONNX weights. The experiment:
   excerpt of previous dialogue, and explicitly reminds TLex what she already said
 - searches the verified music catalog by **literal artist/title/descriptor
   overlap**; only strong hits go into the prompt with song names and IDs
+- when a strong catalog match is found, checks its CLAP-derived trained song-emotion labels (this is **not** a listener emotion estimate)
 - predicts trained intent labels for the current Luna line, including selected
   signals at probability >= 0.65; labels are diagnostic hints, not facts
 - records source IDs/intent labels and exact repeated TLex messages per run
   and in every JSONL exchange event
 - keeps the existing V8 run behavior unchanged for side-by-side comparison
 
-This does **not** yet wire the emotion lobe into conversational inference,
+This does **not** yet infer a listener\'s feelings from dialogue,
 perform semantic CLAP text embedding search, train new weights, create memory,
 or produce a personality model. Nothing is automatically approved for training.
 
