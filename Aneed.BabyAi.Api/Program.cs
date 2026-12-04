@@ -11,6 +11,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddHttpClient("OpenAI-Luna", client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddSingleton<LunaLab>();
 builder.Services.AddSingleton<LabConversationStore>();
+builder.Services.AddSingleton<DuetRuns>();
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 32768);
 var app = builder.Build();
 
@@ -93,6 +94,19 @@ if (app.Environment.IsDevelopment())
         catch (System.Text.Json.JsonException) { return Results.Problem("Provider response was invalid.", statusCode: 502); }
         catch (InvalidDataException) { return Results.Problem("Model response was invalid.", statusCode: 502); }
     });
+    // Starts one finite, opt-in 10-20-message conversation, then returns a run ID immediately.
+    // Recorded pairs survive in local JSONL; an API restart ends in-memory runs.
+    app.MapPost("/api/lab/duet-runs", (DuetRunRequest request, DuetRuns runs) =>
+    {
+        if (!runs.TryStart(request, out var status, out var error))
+            return Results.BadRequest(new Failure("duet_not_started", error ?? "Unable to start duet."));
+        return Results.Accepted($"/api/lab/duet-runs/{status!.RunId}", status);
+    });
+    app.MapGet("/api/lab/duet-runs/{runId:guid}", (Guid runId, DuetRuns runs) =>
+        runs.Get(runId) is { } status ? Results.Ok(status) : Results.NotFound());
+    app.MapPost("/api/lab/duet-runs/{runId:guid}/cancel", (Guid runId, DuetRuns runs) =>
+        runs.Cancel(runId) ? Results.Accepted() : Results.NotFound());
+
     app.MapPost("/api/lab/review", async (LabReviewRequest review, LabConversationStore store, CancellationToken ct) =>
     {
         try { await store.AddReviewAsync(review, ct); return Results.Ok(new { saved = true }); }
