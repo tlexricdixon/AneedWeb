@@ -5,6 +5,8 @@ VisualStudioVersion = 18.5.11716.220 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AneedWeb", "AneedWeb.csproj", "{58FC22FF-B367-CE5C-1499-D10EFA2E9603}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Aneed.BabyAi.Api", "Aneed.BabyAi.Api\Aneed.BabyAi.Api.csproj", "{C8163B08-36E7-4E7B-BB35-3F68B85A42D1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{58FC22FF-B367-CE5C-1499-D10EFA2E9603}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{58FC22FF-B367-CE5C-1499-D10EFA2E9603}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{58FC22FF-B367-CE5C-1499-D10EFA2E9603}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C8163B08-36E7-4E7B-BB35-3F68B85A42D1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C8163B08-36E7-4E7B-BB35-3F68B85A42D1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C8163B08-36E7-4E7B-BB35-3F68B85A42D1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C8163B08-36E7-4E7B-BB35-3F68B85A42D1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
