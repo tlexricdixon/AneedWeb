@@ -11,6 +11,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddHttpClient("OpenAI-Luna", client => client.Timeout = TimeSpan.FromSeconds(45));
 builder.Services.AddSingleton<LunaLab>();
 builder.Services.AddSingleton<LabConversationStore>();
+builder.Services.AddSingleton<V9Context>();
 builder.Services.AddSingleton<DuetRuns>();
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 32768);
 var app = builder.Build();
