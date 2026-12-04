@@ -85,7 +85,8 @@ public sealed class DuetRuns(
     {
         if (!_runs.TryGetValue(id, out var run)) return false;
         lock (run.Sync) { if (run.State != "running") return false; }
-        run.Cancel.Cancel();
+        try { run.Cancel.Cancel(); }
+        catch (ObjectDisposedException) { return false; }
         return true;
     }
 
