@@ -15,7 +15,7 @@ public sealed record LunaExchangeResponse(Guid SessionId, string Speaker, string
 public sealed class LunaLab(IHttpClientFactory httpClients, IConfiguration config)
 {
     public bool Configured => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OPENAI_API_KEY"));
-    public string Model => config["BabyAi:LunaModel"] is { Length: > 0 } value ? value : "gpt-5.4-mini";
+    public string Model => config["BabyAi:LunaModel"] is { Length: > 0 } value ? value : "gpt-6-luna";
 
     public async Task<LunaExchangeResponse> ReplyAsync(LunaExchangeRequest req, CancellationToken ct)
     {
