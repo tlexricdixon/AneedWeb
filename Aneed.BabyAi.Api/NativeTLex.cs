@@ -88,17 +88,23 @@ public sealed class NativeTLex : IDisposable
             throw new InvalidDataException("Model or tokenizer SHA256 mismatch.");
     }
 
-    public async Task<(string Reply, int GeneratedTokens)> GenerateAsync(string listener, CancellationToken ct)
+    public async Task<(string Reply, int GeneratedTokens)> GenerateAsync(
+        string listener, CancellationToken ct, IReadOnlyList<LunaLine>? recent = null)
     {
         if (!Ready) throw new InvalidOperationException(Detail);
         if (string.IsNullOrWhiteSpace(listener) || listener.Length > 1200)
             throw new ArgumentException("Listener message must contain 1–1200 characters.");
         // V8 was trained with a DJ_CONTEXT prompt, not a generic roleplay chat transcript.
         // A caller may supply a preformatted context or use this conservative social fallback.
+        var history = recent is { Count: > 0 }
+            ? string.Join(" | ", recent.TakeLast(4).Select(line =>
+                line.Speaker + ": " +
+                line.Text.Replace("\r", " ").Replace("\n", " ")[..Math.Min(line.Text.Length, 110)]))
+            : "(none)";
         var prompt = listener.StartsWith("<DJ_CONTEXT>", StringComparison.Ordinal)
             ? listener
             : "<DJ_CONTEXT>\nTone: warm\nIntent: social_reply\nKnown facts: No music lookup was requested.\n" +
-              "Prior dialogue: (none)\nCapability: Read-only; no queue or playback actions have occurred.\n" +
+              "Prior dialogue: " + history + "\nCapability: Read-only; no queue or playback actions have occurred.\n" +
               "Listener: " + listener.Replace("\r", " ").Replace("\n", " ") + "\n<DJ_REPLY>";
 
         await _gate.WaitAsync(ct);
