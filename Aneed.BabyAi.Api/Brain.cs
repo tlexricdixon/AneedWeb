@@ -14,7 +14,7 @@ public sealed class Brain
     private readonly MusicLobe _music;
     private readonly PortableClassifier? _emotion, _intent;
     public IReadOnlyList<LobeState> Lobes { get; }
-    public Brain(MusicLobe music, IOptions<BrainOptions> cfg, DenseMath math, NativeTLex language, ILogger<Brain> log
+    public Brain(MusicLobe music, IOptions<BrainOptions> cfg, DenseMath math, NativeTLex language, ILogger<Brain> log)
     {
         _music=music;
         var lobes=new List<LobeState> { new("music",music.Ready,music.Ready ? "Validated CLAP catalog" : "Catalog unavailable") };
