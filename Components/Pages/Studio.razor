@@ -4,8 +4,10 @@
 @implements IDisposable
 @inject DjGroupRoom Room
 @inject DjPlaybackCoordinator Playback
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebHost
 
 <PageTitle>DJ Studio</PageTitle>
+<div class="lab-page">
 <h1>Aneed DJ Studio</h1>
 <p>Development-only automatic DJ conversation based on current SAM playback.</p>
 <p class="text-muted">Model: <code>@Room.ModelName</code></p>
@@ -176,7 +178,10 @@ else
                 <div class="dj-group-message">
                     <div class="dj-group-avatar" aria-hidden="true">
                         <span>@line.Speaker[..1]</span>
-                        <img src="@DjProfiles.Get(line.DjId).ImagePath" alt="Portrait for @line.Speaker" loading="lazy" onerror="this.onerror=null;this.src='/images/station.png';" />
+                        @if (WebHost.WebRootFileProvider.GetFileInfo(DjProfiles.Get(line.DjId).ImagePath.TrimStart('/')).Exists)
+                        {
+                            <img src="@DjProfiles.Get(line.DjId).ImagePath" alt="" loading="lazy" />
+                        }
                     </div>
                     <div class="dj-group-message-body">
                         <strong>@line.Speaker</strong>
@@ -187,6 +192,7 @@ else
         }
     </section>
 }
+</div>
 
 @code {
     protected override void OnInitialized()

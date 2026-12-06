@@ -31,7 +31,7 @@
                 @foreach (var song in songs)
                 {
                     <div class="track-row">
-                        <img src="@(song.Artwork ?? "/images/station.png")" alt="" />
+                        <img data-cover-artwork="true" src="@(song.Artwork ?? "/images/station.png")" alt="" />
                         <div>
                             <button type="button" class="track-title song-popup-trigger" @onclick="() => Popup.Open(song.Id)">@song.Title</button>
                             <a class="muted" href="/artists/@song.ArtistId">@song.Artist</a>

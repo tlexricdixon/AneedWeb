@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
-    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**;tests/**;tools/**;Aneed.ContentEnrichment/**;Aneed.BabyAi.Api/**;wwwroot/images/media/covers/**</DefaultItemExcludes>
     <UserSecretsId>df03a5fa-cd79-4180-9dfd-6f76fb495008</UserSecretsId>
   </PropertyGroup>
 
@@ -18,12 +18,6 @@
 
   <ItemGroup>
     <Content Update="Data/feed.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Compile Remove="tests/**/*.cs" />
-    <Compile Remove="Aneed.ContentEnrichment/**/*.cs" />
-    <Compile Remove="tools/**/*.cs" />
-    <Compile Remove="Aneed.BabyAi.Api/**/*.cs" />
-    <Content Remove="Aneed.BabyAi.Api/**" />
-    <Content Remove="tests/**" />
   </ItemGroup>
 
   <ItemGroup>

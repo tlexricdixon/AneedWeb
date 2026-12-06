@@ -24,11 +24,6 @@ public sealed class BroadcastService(
     private static readonly TimeSpan SuccessCacheDuration = TimeSpan.FromSeconds(20);
     public TimeSpan RecommendedRefreshInterval => SuccessCacheDuration;
 
-    private static readonly HashSet<string> AllowedPictureExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg", ".jpeg", ".png", ".gif", ".webp"
-    };
-
     private readonly AzureSqlCatalogRepository catalog = new(configuration);
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly HttpClient http = httpClientFactory.CreateClient();
@@ -77,16 +72,7 @@ public sealed class BroadcastService(
     }
 
     public static string BuildArtworkFallback(string? mappedArtwork, string? picture)
-    {
-        if (!string.IsNullOrWhiteSpace(mappedArtwork))
-            return mappedArtwork;
-
-        var filename = ValidatePictureFilename(picture);
-        if (filename is not null)
-            return $"/media/covers/{Uri.EscapeDataString(filename)}";
-
-        return "/images/station.png";
-    }
+        => CoverArtwork.Normalize(mappedArtwork) ?? CoverArtwork.FromFileName(picture) ?? CoverArtwork.StationFallback;
 
     private async Task<Broadcast> LoadSnapshot()
     {
@@ -260,19 +246,4 @@ public sealed class BroadcastService(
         return false;
     }
 
-    private static string? ValidatePictureFilename(string? picture)
-    {
-        if (string.IsNullOrWhiteSpace(picture))
-            return null;
-
-        var candidate = picture.Trim();
-        if (!string.Equals(candidate, Path.GetFileName(candidate), StringComparison.Ordinal))
-            return null;
-
-        if (candidate.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            return null;
-
-        var extension = Path.GetExtension(candidate);
-        return AllowedPictureExtensions.Contains(extension) ? candidate : null;
-    }
 }

@@ -18,14 +18,21 @@
     @if (state.Current is { } current)
     {
         <h2>Now playing</h2>
-        <TrackRow Item="current" Library="songs" />
+        <div role="list" aria-label="Current song">
+            <TrackRow Item="current" Library="songs" />
+        </div>
     }
 
     <h2>Recently played</h2>
 
-    @foreach (var track in state.Recent)
+    @if (state.Recent.Count > 0)
     {
-        <TrackRow Item="track" Library="songs" />
+        <div role="list" aria-label="Recently played songs">
+            @foreach (var track in state.Recent)
+            {
+                <TrackRow Item="track" Library="songs" />
+            }
+        </div>
     }
 
     @if (state.Recent.Count == 0)
@@ -71,7 +78,7 @@
     {
         try
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+            using var timer = new PeriodicTimer(Broadcast.RecommendedRefreshInterval < TimeSpan.FromSeconds(10) ? TimeSpan.FromSeconds(10) : Broadcast.RecommendedRefreshInterval);
             while (await timer.WaitForNextTickAsync(stop.Token))
             {
                 state = await Broadcast.Get();
