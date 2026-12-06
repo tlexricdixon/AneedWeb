@@ -9,6 +9,7 @@ namespace AneedWeb.Data;
 public sealed class AzureSqlCatalogRepository
 {
     private const int DefaultPageSize = 100;
+    private static readonly TimeSpan NowPlayingStaleAfter = TimeSpan.FromMinutes(20);
     private readonly string? connectionString;
 
     public AzureSqlCatalogRepository(IConfiguration configuration)
@@ -135,7 +136,7 @@ public sealed class AzureSqlCatalogRepository
 
         // A stopped local watcher must not freeze the website on yesterday's song.
         var updated = reader.GetDateTime(3);
-        if (updated < DateTime.UtcNow.AddMinutes(-20))
+        if (updated < DateTime.UtcNow.Subtract(NowPlayingStaleAfter))
             return null;
 
         var title = reader.IsDBNull(0) ? "" : reader.GetString(0);

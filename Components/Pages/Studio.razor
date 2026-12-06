@@ -176,7 +176,7 @@ else
                 <div class="dj-group-message">
                     <div class="dj-group-avatar" aria-hidden="true">
                         <span>@line.Speaker[..1]</span>
-                        <img src="@DjProfiles.Get(line.DjId).ImagePath" alt="" loading="lazy" onerror="this.style.display='none'" />
+                        <img src="@DjProfiles.Get(line.DjId).ImagePath" alt="Portrait for @line.Speaker" loading="lazy" onerror="this.onerror=null;this.src='/images/station.png';" />
                     </div>
                     <div class="dj-group-message-body">
                         <strong>@line.Speaker</strong>

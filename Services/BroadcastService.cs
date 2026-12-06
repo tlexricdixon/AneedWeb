@@ -22,6 +22,7 @@ public sealed class BroadcastService(
     private const string HistoryRelativePath = "sam/history.json";
     private const string DefaultDevelopmentHistoryUrl = "https://aneedstatic.live/sam/history.json";
     private static readonly TimeSpan SuccessCacheDuration = TimeSpan.FromSeconds(20);
+    public TimeSpan RecommendedRefreshInterval => SuccessCacheDuration;
 
     private static readonly HashSet<string> AllowedPictureExtensions = new(StringComparer.OrdinalIgnoreCase)
     {

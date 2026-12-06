@@ -1,0 +1,93 @@
+@using AneedWeb.Djs
+@using AneedWeb.Services
+@implements IDisposable
+@inject DjPlaybackCoordinator Playback
+
+<section class="dj-lounge" aria-labelledby="dj-lounge-heading">
+    <header class="dj-lounge-header">
+        <p class="eyebrow">AI DJ LOUNGE</p>
+        <h2 id="dj-lounge-heading">Live DJ conversation</h2>
+        <p class="muted" role="status">Read-only preview. Listener chat is coming soon.</p>
+    </header>
+
+    @if (!Playback.Enabled)
+    {
+        <div class="dj-lounge-placeholder" role="status">
+            <strong>Development placeholder</strong>
+            <p class="muted">The live DJ conversation feed is available only in Development.</p>
+        </div>
+    }
+    else if (lines.Count == 0)
+    {
+        <div class="dj-lounge-placeholder" role="status">
+            <strong>Waiting for on-air conversation</strong>
+            <p class="muted">A DJ conversation appears here after an eligible on-air playback event.</p>
+        </div>
+    }
+    else
+    {
+        <div class="dj-lounge-feed" role="list" aria-label="DJ conversation feed">
+            @foreach (var line in lines)
+            {
+                var profile = DjProfiles.Get(line.DjId);
+                var isOnAir = !string.IsNullOrWhiteSpace(onAirDjId) &&
+                              string.Equals(line.DjId, onAirDjId, StringComparison.OrdinalIgnoreCase);
+                <article class="dj-line" role="listitem">
+                    <img class="dj-avatar"
+                         src="@profile.ImagePath"
+                         alt="Avatar for @line.Speaker"
+                         loading="lazy"
+                         onerror="this.onerror=null;this.src='/images/station.png';" />
+                    <div class="dj-line-body">
+                        <div class="dj-line-meta">
+                            <strong>@line.Speaker</strong>
+                            @if (isOnAir)
+                            {
+                                <span class="dj-on-air">On air</span>
+                            }
+                            <time datetime="@line.At.ToString("O")">@line.At.ToLocalTime().ToString("HH:mm")</time>
+                        </div>
+                        <p class="dj-line-message">@line.Text</p>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+
+    <form class="dj-lounge-input" aria-label="Ask a DJ (coming soon)" onsubmit="return false;">
+        <label for="ask-dj" class="sr-only">Ask a DJ</label>
+        <input id="ask-dj" type="text" placeholder="Ask a DJ (coming soon)" disabled />
+        <button type="button" class="button" disabled>Send</button>
+    </form>
+</section>
+
+@code {
+    private DjPlaybackSnapshot snapshot = DjPlaybackSnapshot.Initial;
+    private IReadOnlyList<DjGroupRoom.GroupLine> lines = [];
+    private string? onAirDjId;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        Playback.Changed += OnPlaybackChanged;
+    }
+
+    private void OnPlaybackChanged()
+        => _ = InvokeAsync(() =>
+        {
+            Refresh();
+            StateHasChanged();
+        });
+
+    private void Refresh()
+    {
+        snapshot = Playback.Snapshot();
+        lines = snapshot.Lines.TakeLast(12).Reverse().ToArray();
+        onAirDjId = lines.FirstOrDefault()?.DjId;
+    }
+
+    public void Dispose()
+    {
+        Playback.Changed -= OnPlaybackChanged;
+    }
+}
