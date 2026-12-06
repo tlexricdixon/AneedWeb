@@ -20,14 +20,14 @@ steps:
   displayName: 'Verify .NET 10 SDK'
 
 - powershell: |
-    dotnet restore AneedWeb.sln
+    dotnet restore AneedWeb.csproj
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   displayName: 'Restore NuGet packages'
 
 - powershell: |
-    dotnet build AneedWeb.sln --configuration $(buildConfiguration) --no-restore
+    dotnet build AneedWeb.csproj --configuration $(buildConfiguration) --no-restore
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  displayName: 'Build .NET 10 solution'
+  displayName: 'Build .NET 10 website'
 
 - powershell: |
     dotnet publish AneedWeb.csproj --configuration $(buildConfiguration) --no-restore --output "$(Build.ArtifactStagingDirectory)\publish"
