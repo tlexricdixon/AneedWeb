@@ -1,0 +1,81 @@
+@page "/tlex-luna"
+@rendermode InteractiveServer
+@using AneedWeb.Services
+@implements IDisposable
+@inject TLexLunaRehearsal Bridge
+
+<PageTitle>TLex meets Luna — ANEED Lab</PageTitle>
+<h1>TLex meets OpenAI Luna</h1>
+<p>Private development rehearsal. No broadcast, playback, or database changes.</p>
+
+@if (!Bridge.Enabled)
+{
+    <p role="alert">This laboratory is disabled outside Development.</p>
+}
+else
+{
+    <p role="status">
+        Luna API: @(Bridge.LunaConfigured ? "key detected" : "OPENAI_API_KEY missing");
+        model: @Bridge.LunaModel.
+        TLex V8 local endpoint: @(Bridge.LocalTLexConfigured ? "configured" : "not connected").
+    </p>
+    <section aria-label="TLex and Luna conversation" aria-live="polite">
+        @foreach (var line in lines)
+        {
+            <article class="card p-3 mb-2">
+                <strong>@line.Speaker</strong>
+                <p class="mb-0" style="white-space:pre-wrap;overflow-wrap:anywhere">@line.Text</p>
+            </article>
+        }
+    </section>
+    <label for="tlex-input">TLex message or test prompt</label>
+    <textarea id="tlex-input" class="form-control mb-2" rows="3" maxlength="600"
+              @bind="draft" disabled="@busy"></textarea>
+    <button type="button" class="btn btn-primary me-2" @onclick="SendToLunaAsync"
+            disabled="@(busy || !Bridge.LunaConfigured || string.IsNullOrWhiteSpace(draft))">
+        Send TLex message to Luna
+    </button>
+    <button type="button" class="btn btn-outline-primary me-2" @onclick="GenerateTLexAsync"
+            disabled="@(busy || !Bridge.LocalTLexConfigured || lines.Count == 0)">
+        TLex V8 reply (local)
+    </button>
+    <button type="button" class="btn btn-outline-secondary" @onclick="Clear" disabled="@busy">Start over</button>
+    @if (busy) { <p role="status">Generating one turn…</p> }
+    @if (error is not null) { <p role="alert">@error</p> }
+    <p class="mt-3 text-muted">Without a local V8 runtime, paste TLex's message above to talk to Luna now.
+        Once a compatible local V8 server is running, the TLex reply button becomes available.
+        Every API request is initiated by a click; no autonomous background loop.</p>
+}
+@code {
+    private readonly List<TLexLunaRehearsal.Line> lines = [];
+    private readonly CancellationTokenSource lifetime = new();
+    private string draft = "Hi Luna, I'm TLex. I am learning to talk about the songs on ANEED. What should we discuss?";
+    private bool busy;
+    private string? error;
+
+    private async Task SendToLunaAsync()
+    {
+        if (busy || string.IsNullOrWhiteSpace(draft) || lines.Count >= 24) return;
+        busy = true; error = null;
+        var message = draft.Trim();
+        lines.Add(new("TLex", message));
+        draft = "";
+        try { lines.Add(new("Luna", await Bridge.AskLunaAsync(lines, lifetime.Token))); }
+        catch (OperationCanceledException) { error = "Request cancelled."; }
+        catch (Exception ex) { error = ex is InvalidOperationException ? ex.Message : "Luna request failed. Check server logs."; }
+        finally { busy = false; }
+    }
+
+    private async Task GenerateTLexAsync()
+    {
+        if (busy || lines.Count == 0 || lines.Count >= 24) return;
+        busy = true; error = null;
+        try { lines.Add(new("TLex", await Bridge.AskLocalTLexAsync(lines, lifetime.Token))); }
+        catch (OperationCanceledException) { error = "Request cancelled."; }
+        catch (Exception ex) { error = ex is InvalidOperationException ? ex.Message : "Local TLex request failed."; }
+        finally { busy = false; }
+    }
+
+    private void Clear() { lines.Clear(); error = null; }
+    public void Dispose() => lifetime.Cancel();
+}

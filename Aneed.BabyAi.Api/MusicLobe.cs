@@ -19,7 +19,7 @@ public sealed class MusicLobe
     public object Status { get; }
 
     private sealed record Song(Guid Id, string Artist, string Title, string? Album,
-        string Descriptors, float[] Vector);
+        string Descriptors, float[] Vector, float[] Raw);
 
     public MusicLobe(IOptions<BrainOptions> options, ILogger<MusicLobe> logger)
     {
@@ -38,7 +38,7 @@ public sealed class MusicLobe
             var manifestFile = Path.GetFullPath(cfg.ManifestPath);
             using var manifest = JsonDocument.Parse(File.ReadAllText(manifestFile));
             var sha = manifest.RootElement.GetProperty("sha256").GetString();
-            using (var stream = File.OpenRead(catalogFile))
+            using var stream = File.OpenRead(catalogFile);
             {
                 var actual = Convert.ToHexString(SHA256.HashData(stream));
                 if (!string.Equals(sha, actual, StringComparison.OrdinalIgnoreCase))
@@ -48,7 +48,9 @@ public sealed class MusicLobe
             var accepted = new List<Song>();
             var seen = new HashSet<Guid>();
             var rejected = 0;
-            foreach (var line in File.ReadLines(catalogFile))
+            stream.Position = 0;
+            using var lines = new StreamReader(stream);
+            while (lines.ReadLine() is { } line)
             {
                 if (string.IsNullOrWhiteSpace(line)) continue;
                 try
@@ -59,7 +61,7 @@ public sealed class MusicLobe
                         root.GetProperty("analysis_version").GetString() != AnalysisVersion)
                         throw new InvalidDataException("Unexpected CLAP model/version");
                     if (!Guid.TryParse(root.GetProperty("aneed_id").GetString(), out var id) ||
-                        !seen.Add(id)) throw new InvalidDataException("Missing or duplicate ANEED ID");
+                        id == Guid.Empty || seen.Contains(id)) throw new InvalidDataException("Missing or duplicate ANEED ID");
                     var artist = root.GetProperty("artist").GetString();
                     var title = root.GetProperty("title").GetString();
                     if (string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(title))
@@ -85,16 +87,18 @@ public sealed class MusicLobe
                         sq += (double)value * value;
                     }
                     if (sq <= 0) throw new InvalidDataException("Zero vector");
-                    var scale = (float)(1 / Math.Sqrt(sq));
-                    for (var i = 0; i < vector.Length; i++) vector[i] *= scale;
+                    var raw = (float[])vector.Clone();
+                    var norm = Math.Sqrt(sq);
+                    for (var i = 0; i < vector.Length; i++) vector[i] = (float)(vector[i] / norm);
 
                     var album = root.TryGetProperty("album", out var albumEl) && albumEl.ValueKind == JsonValueKind.String
                         ? albumEl.GetString() : null;
                     var descriptions = root.TryGetProperty("top_descriptions", out var desc)
                         ? desc.ToString() : "";
-                    accepted.Add(new Song(id, artist!, title!, album, descriptions, vector));
+                    accepted.Add(new Song(id, artist!, title!, album, descriptions, vector, raw));
+                    seen.Add(id);
                 }
-                catch (Exception ex) when (ex is JsonException or InvalidDataException or KeyNotFoundException or FormatException)
+                catch (Exception ex) when (ex is JsonException or InvalidDataException or KeyNotFoundException or FormatException or InvalidOperationException)
                 {
                     rejected++;
                 }
@@ -121,28 +125,32 @@ public sealed class MusicLobe
                 sha256Verified = true, catalogOrderVerified = !string.IsNullOrWhiteSpace(cfg.CatalogIdsPath) };
             logger.LogInformation("ANEED music lobe loaded {Count} validated recordings ({Rejected} rejected).", _songs.Length, rejected);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or KeyNotFoundException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or ArgumentException)
         {
             logger.LogError(ex, "ANEED music lobe cannot load its trusted artifact");
             Status = new { state = "unavailable", count = 0, reason = ex.GetType().Name };
         }
     }
 
-    public IReadOnlyList<MusicHit>? Similar(Guid id, int limit)
+    public MusicHit? Find(Guid id) => _byId.TryGetValue(id, out var i) ? new(id, _songs[i].Artist, _songs[i].Title, _songs[i].Album, 1, "id") : null;
+    internal double[]? Features(Guid id,bool normalized=false) => _byId.TryGetValue(id, out var i) ? Array.ConvertAll(normalized ? _songs[i].Vector : _songs[i].Raw, x => (double)x) : null;
+
+    public IReadOnlyList<MusicHit>? Similar(Guid id, int limit, CancellationToken token = default)
     {
         if (!_byId.TryGetValue(id, out var index)) return null;
         var seed = _songs[index].Vector;
         return _songs.Where(s => s.Id != id)
-            .Select(s => new MusicHit(s.Id, s.Artist, s.Title, s.Album, Dot(seed, s.Vector), "clap_cosine"))
+            .Select(s => { token.ThrowIfCancellationRequested(); return new MusicHit(s.Id, s.Artist, s.Title, s.Album, Dot(seed, s.Vector), "clap_cosine"); })
             .OrderByDescending(s => s.Score).ThenBy(s => s.AneedId).Take(limit).ToArray();
     }
 
-    public IReadOnlyList<MusicHit> Search(string query, int limit)
+    public IReadOnlyList<MusicHit> Search(string query, int limit, CancellationToken token = default)
     {
         var terms = Tokens(query);
         if (terms.Count == 0) return [];
         return _songs.Select(s =>
         {
+            token.ThrowIfCancellationRequested();
             var meta = Tokens(s.Artist + " " + s.Title + " " + s.Album);
             var desc = Tokens(s.Descriptors);
             var score = (3d * terms.Count(t => meta.Contains(t)) +
