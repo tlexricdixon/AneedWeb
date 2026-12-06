@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace AneedWeb.Services;
 
-// Development-only, server-wide proof of concept. Not a public chat or durable message store.
+// Development-only, server-wide DJ conversation engine.
 public sealed class DjGroupRoom : IDisposable
 {
     private const int MaxVisibleMessages = 32;
@@ -23,17 +23,19 @@ public sealed class DjGroupRoom : IDisposable
     private readonly bool _enabled;
     private readonly string _model;
     private readonly ILogger<DjGroupRoom> _logger;
+    private readonly DjConversationRepository? _archive;
     private readonly SemaphoreSlim _requestGate = new(1, 1);
     private int _nextSpeaker;
     private CancellationTokenSource? _activeSessionCts;
 
     public event Action? Changed;
 
-    public DjGroupRoom(IHttpClientFactory httpClientFactory, IWebHostEnvironment environment, IConfiguration configuration, BroadcastService broadcast, ILogger<DjGroupRoom> logger)
+    public DjGroupRoom(IHttpClientFactory httpClientFactory, IWebHostEnvironment environment, IConfiguration configuration, BroadcastService broadcast, ILogger<DjGroupRoom> logger, DjConversationRepository? archive = null)
     {
         _enabled = environment.IsDevelopment();
         _apiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
         _logger = logger;
+        _archive = archive;
         _http = httpClientFactory.CreateClient("OpenAI");
         _broadcast = broadcast;
         var configuredModel = Environment.GetEnvironmentVariable("ANEED_DJ_MODEL");
@@ -84,6 +86,7 @@ public sealed class DjGroupRoom : IDisposable
 
         IsRunning = true;
         Changed?.Invoke();
+        var archiveStatus = "cancelled";
         try
         {
             foreach (var scheduledTurn in scheduledTurns)
@@ -111,20 +114,24 @@ public sealed class DjGroupRoom : IDisposable
                     }
                     var input = BuildSongGroundedPrompt(profile.Name, musicContext, Snapshot().TakeLast(ModelHistoryMessages).ToArray());
                     AddTurnDiagnostic(profile, musicContext, input, scheduledTurn.Turn, sessionId);
-                    var answer = await GenerateReplyAsync(profile, input, scheduledTurn.Turn, sessionToken, sessionId);
+                    var reply = await GenerateReplyAsync(profile, input, scheduledTurn.Turn, sessionToken, sessionId);
                     sessionToken.ThrowIfCancellationRequested();
+                    var publishedAt = DateTimeOffset.UtcNow;
                     var committed = tryCommitReply(sessionId, () =>
                     {
                         lock (_sync)
                         {
                             if (_currentSessionId != sessionId) return;
-                            _lines.Add(new GroupLine(sessionId, profile.Id, profile.Name, answer, DateTimeOffset.UtcNow));
+                            _lines.Add(new GroupLine(sessionId, profile.Id, profile.Name, reply.Text, publishedAt));
                             if (_lines.Count > MaxVisibleMessages)
                                 _lines.RemoveRange(0, _lines.Count - MaxVisibleMessages);
                             _nextSpeaker = scheduledTurn.Turn;
                         }
                     });
                     if (!committed) return;
+                    // Archive accepted replies even if SAM changes songs while the write is in progress.
+                    if (_archive is not null)
+                        await _archive.SaveTurnAsync(sessionId, musicContext, profile.Name, scheduledTurn.Turn, reply, input, publishedAt);
                     Changed?.Invoke();
                 }
                 catch (Exception) when (!sessionToken.IsCancellationRequested)
@@ -137,9 +144,21 @@ public sealed class DjGroupRoom : IDisposable
                     _requestGate.Release();
                 }
             }
+            archiveStatus = sessionToken.IsCancellationRequested ? "cancelled" : "completed";
+        }
+        catch (OperationCanceledException) when (sessionToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            archiveStatus = "failed";
+            throw;
         }
         finally
         {
+            if (_archive is not null)
+                await _archive.EndAsync(sessionId, archiveStatus);
             var stillCurrent = false;
             lock (_sync)
             {
@@ -206,7 +225,7 @@ public sealed class DjGroupRoom : IDisposable
 
                 lock (_sync)
                 {
-                    _lines.Add(new GroupLine(null, profile.Id, profile.Name, answer, DateTimeOffset.UtcNow));
+                    _lines.Add(new GroupLine(null, profile.Id, profile.Name, answer.Text, DateTimeOffset.UtcNow));
                     if (_lines.Count > MaxVisibleMessages)
                         _lines.RemoveRange(0, _lines.Count - MaxVisibleMessages);
                     _nextSpeaker++;
@@ -345,7 +364,7 @@ public sealed class DjGroupRoom : IDisposable
         _requestGate.Dispose();
     }
 
-    private async Task<string> GenerateReplyAsync(DjProfile profile, string input, int turn, CancellationToken cancellationToken, Guid? sessionId = null)
+    private async Task<DjGeneratedReply> GenerateReplyAsync(DjProfile profile, string input, int turn, CancellationToken cancellationToken, Guid? sessionId = null)
     {
         var maxOutputTokens = ReadOutputTokenLimit();
         using var request = new HttpRequestMessage(HttpMethod.Post, ResponsesEndpoint)
@@ -400,7 +419,9 @@ public sealed class DjGroupRoom : IDisposable
                 var tokens = outputTokens is null ? string.Empty : $", output tokens: {outputTokens}";
                 throw new InvalidOperationException($"OpenAI returned no usable text (status: {status}, usable text: no{reason}{tokens}).");
             }
-            return answer.Trim();
+            return new DjGeneratedReply(answer.Trim(), ReadString(root, "model") ?? _model,
+                ReadString(root, "id"), ReadUsage(root, "input_tokens"), outputTokens,
+                ReadUsage(root, "total_tokens"));
         }
         catch (HttpRequestException)
         {
@@ -415,6 +436,10 @@ public sealed class DjGroupRoom : IDisposable
             throw new InvalidOperationException("OpenAI returned a response that could not be read. Try the rehearsal again.");
         }
     }
+
+    private static int? ReadUsage(JsonElement root, string name)
+        => root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object &&
+           usage.TryGetProperty(name, out var value) && value.TryGetInt32(out var count) ? count : null;
 
     private static string? ReadOutputText(JsonElement root)
     {

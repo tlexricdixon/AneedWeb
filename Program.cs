@@ -13,6 +13,7 @@ builder.Services.AddSingleton<AzureSqlCatalogRepository>();
 builder.Services.AddSingleton<ClapMusicAnalysisService>();
 // Development-only shared DJ rehearsal; no public chat endpoint or background loop.
 builder.Services.AddSingleton<DjClapContextStore>();
+builder.Services.AddSingleton<DjConversationRepository>();
 builder.Services.AddSingleton<DjGroupRoom>();
 // Isolated, development-only TLex ↔ OpenAI Luna rehearsal.
 builder.Services.AddScoped<TLexLunaRehearsal>();
