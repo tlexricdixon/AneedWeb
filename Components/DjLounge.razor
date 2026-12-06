@@ -8,22 +8,11 @@
     <header class="dj-lounge-header">
         <p class="eyebrow">AI DJ LOUNGE</p>
         <h2 id="dj-lounge-heading">Live DJ conversation</h2>
-        <p class="muted" role="status">Read-only preview. Listener chat is coming soon.</p>
     </header>
 
-    @if (!Playback.Enabled)
+    @if (!Playback.Enabled || lines.Count == 0)
     {
-        <div class="dj-lounge-placeholder" role="status">
-            <strong>Development placeholder</strong>
-            <p class="muted">The live DJ conversation feed is available only in Development.</p>
-        </div>
-    }
-    else if (lines.Count == 0)
-    {
-        <div class="dj-lounge-placeholder" role="status">
-            <strong>Waiting for on-air conversation</strong>
-            <p class="muted">A DJ conversation appears here after an eligible on-air playback event.</p>
-        </div>
+        <p class="muted" role="status">The DJ booth is quiet right now.</p>
     }
     else
     {
@@ -52,11 +41,6 @@
         </div>
     }
 
-    <div class="dj-lounge-input" role="group" aria-label="Ask a DJ (coming soon)">
-        <label for="ask-dj" class="sr-only">Ask a DJ</label>
-        <input id="ask-dj" type="text" placeholder="Ask a DJ (coming soon)" disabled />
-        <button type="button" class="button" disabled>Send</button>
-    </div>
 </section>
 
 @code {
