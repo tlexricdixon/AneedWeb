@@ -14,7 +14,7 @@ public sealed class Brain
     private readonly MusicLobe _music;
     private readonly PortableClassifier? _emotion, _intent;
     public IReadOnlyList<LobeState> Lobes { get; }
-    public Brain(MusicLobe music, IOptions<BrainOptions> cfg, DenseMath math, ILogger<Brain> log)
+    public Brain(MusicLobe music, IOptions<BrainOptions> cfg, DenseMath math, NativeTLex language, ILogger<Brain> log)
     {
         _music=music;
         var lobes=new List<LobeState> { new("music",music.Ready,music.Ready ? "Validated CLAP catalog" : "Catalog unavailable") };
@@ -26,7 +26,7 @@ public sealed class Brain
             { log.LogWarning(e,"Cannot load {Lobe} artifact",name); lobes.Add(new(name,false,"Artifact missing, invalid, or failed reference parity")); return null; }
         }
         _emotion=Load("emotion",cfg.Value.EmotionPath); _intent=Load("intent",cfg.Value.IntentPath);
-        lobes.AddRange([new("language",false,"No verified generative TLex adapter"), new("reasoning/integration",true,"Read-only operation dispatch; no trained reasoning model"), new("personality",false,"No trained personality adapter"), new("memory",false,"Stateless: no listener history retained")]);
+        lobes.AddRange([new("language",language.Ready,language.Detail), new("reasoning/integration",true,"Read-only operation dispatch; no trained reasoning model"), new("personality",false,"No trained personality adapter"), new("memory",false,"Stateless: no listener history retained")]);
         Lobes=lobes.AsReadOnly();
     }
     public Outcome Infer(InferRequest r,CancellationToken token)
