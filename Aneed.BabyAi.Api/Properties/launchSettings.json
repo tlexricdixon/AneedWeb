@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Aneed.BabyAi.Api": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:58153;http://localhost:58154"
+    }
+  }
+}
