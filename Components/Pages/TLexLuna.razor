@@ -5,6 +5,7 @@
 @inject TLexLunaRehearsal Bridge
 
 <PageTitle>TLex meets Luna — ANEED Lab</PageTitle>
+<div class="lab-page">
 <h1>TLex meets OpenAI Luna</h1>
 <p>Private development rehearsal. No broadcast, playback, or database changes.</p>
 
@@ -46,6 +47,8 @@ else
         Once a compatible local V8 server is running, the TLex reply button becomes available.
         Every API request is initiated by a click; no autonomous background loop.</p>
 }
+</div>
+
 @code {
     private readonly List<TLexLunaRehearsal.Line> lines = [];
     private readonly CancellationTokenSource lifetime = new();

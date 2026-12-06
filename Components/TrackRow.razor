@@ -1,7 +1,7 @@
 @inject SongPopupState Popup
 
 <div class="track-row" role="listitem">
-    <img src="@(Item.Artwork ?? "/images/station.png")" alt="Artwork for @Item.Title by @Item.Artist" loading="lazy" />
+    <img data-cover-artwork src="@(Item.Artwork ?? "/images/station.png")" alt="Artwork for @Item.Title by @Item.Artist" loading="lazy" />
 
     <div>
         @if (Item.SamSongId is > 0)

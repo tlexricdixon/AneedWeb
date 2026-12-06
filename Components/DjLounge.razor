@@ -2,6 +2,7 @@
 @using AneedWeb.Services
 @implements IDisposable
 @inject DjPlaybackCoordinator Playback
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment WebHost
 
 <section class="dj-lounge" aria-labelledby="dj-lounge-heading">
     <header class="dj-lounge-header">
@@ -26,25 +27,22 @@
     }
     else
     {
-        <div class="dj-lounge-feed" role="list" aria-label="DJ conversation feed">
+        <div class="dj-lounge-feed" role="log" aria-label="DJ conversation feed" aria-relevant="additions text">
             @foreach (var line in lines)
             {
                 var profile = DjProfiles.Get(line.DjId);
-                var isOnAir = !string.IsNullOrWhiteSpace(onAirDjId) &&
-                              string.Equals(line.DjId, onAirDjId, StringComparison.OrdinalIgnoreCase);
-                <article class="dj-line" role="listitem">
-                    <img class="dj-avatar"
-                         src="@profile.ImagePath"
-                         alt="Avatar for @line.Speaker"
-                         loading="lazy"
-                         onerror="this.onerror=null;this.src='/images/station.png';" />
+                <article class="dj-line" @key="line">
+                    @if (WebHost.WebRootFileProvider.GetFileInfo(profile.ImagePath.TrimStart('/')).Exists)
+                    {
+                        <img class="dj-avatar" src="@profile.ImagePath" alt="" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="dj-avatar" aria-hidden="true">@line.Speaker.FirstOrDefault()</span>
+                    }
                     <div class="dj-line-body">
                         <div class="dj-line-meta">
                             <strong>@line.Speaker</strong>
-                            @if (isOnAir)
-                            {
-                                <span class="dj-on-air">On air</span>
-                            }
                             <time datetime="@line.At.ToString("O")">@line.At.ToLocalTime().ToString("HH:mm")</time>
                         </div>
                         <p class="dj-line-message">@line.Text</p>
@@ -54,17 +52,16 @@
         </div>
     }
 
-    <form class="dj-lounge-input" aria-label="Ask a DJ (coming soon)" onsubmit="return false;">
+    <div class="dj-lounge-input" role="group" aria-label="Ask a DJ (coming soon)">
         <label for="ask-dj" class="sr-only">Ask a DJ</label>
         <input id="ask-dj" type="text" placeholder="Ask a DJ (coming soon)" disabled />
         <button type="button" class="button" disabled>Send</button>
-    </form>
+    </div>
 </section>
 
 @code {
     private DjPlaybackSnapshot snapshot = DjPlaybackSnapshot.Initial;
     private IReadOnlyList<DjGroupRoom.GroupLine> lines = [];
-    private string? onAirDjId;
 
     protected override void OnInitialized()
     {
@@ -82,8 +79,7 @@
     private void Refresh()
     {
         snapshot = Playback.Snapshot();
-        lines = snapshot.Lines.TakeLast(12).Reverse().ToArray();
-        onAirDjId = lines.FirstOrDefault()?.DjId;
+        lines = snapshot.Lines.TakeLast(12).ToArray();
     }
 
     public void Dispose()

@@ -77,7 +77,7 @@ public sealed class AzureSqlCatalogRepository
             reader.IsDBNull(3) ? "" : reader.GetString(3),
             ReadNullableInt(reader, 5),
             "",
-            reader.IsDBNull(7) ? null : reader.GetString(7),
+            CoverArtwork.Normalize(reader.IsDBNull(7) ? null : reader.GetString(7)),
             reader.IsDBNull(4) ? "" : reader.GetString(4),
             "",
             "",
@@ -144,7 +144,7 @@ public sealed class AzureSqlCatalogRepository
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(artist))
             return null;
 
-        var artwork = reader.IsDBNull(2) ? null : reader.GetString(2);
+        var artwork = CoverArtwork.Normalize(reader.IsDBNull(2) ? null : reader.GetString(2));
         // SAM's PlayedAt is local time without an offset; do not mislabel it UTC.
         return new Track(null, title, artist, string.Empty, artwork, null, null);
     }

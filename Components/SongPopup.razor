@@ -26,7 +26,7 @@
                 <h2 id="request-review-title">Is this the song you want?</h2>
                 <p>Check the artist, album and song ID to identify this exact recording. Different versions can share a title.</p>
                 <div class="request-review-song">
-                    <img src="@(song.Artwork ?? "/images/station.png")" alt="" />
+                    <img data-cover-artwork src="@(song.Artwork ?? "/images/station.png")" alt="" />
                     <div>
                         <strong>@song.Title</strong>
                         <span>@song.Artist</span>
@@ -41,7 +41,7 @@
         else
         {
         <div class="song-popup-content">
-            <img src="@(song.Artwork ?? "/images/station.png")" alt="" class="song-popup-art" />
+            <img data-cover-artwork src="@(song.Artwork ?? "/images/station.png")" alt="" class="song-popup-art" />
             <div class="song-popup-info">
                 <h2 id="song-popup-title">@song.Title</h2>
                 <a href="/artists/@song.ArtistId" class="text-link" @onclick="Popup.Close">@song.Artist ↗</a>

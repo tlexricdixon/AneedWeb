@@ -41,7 +41,7 @@
             @if (state.Current is { } track)
             {
                 <div class="now-track">
-                    <img src="@(track.Artwork ?? "/images/station.png")" alt="Current track artwork" />
+                    <img data-cover-artwork src="@(track.Artwork ?? "/images/station.png")" alt="Current track artwork" />
                     <div>
                         @if (track.SamSongId is > 0)
                         {

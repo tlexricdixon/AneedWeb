@@ -7,7 +7,9 @@ node_modules/
 artifacts/
 /Properties/PublishProfiles/site104619-WebDeploy.pubxml
 /Properties/PublishProfiles/site104619-WebDeploy1.pubxml
+# Local artwork corpus; tracked covers remain tracked.
 /wwwroot/media/covers
 /artist_candidates.tsv
 /dotnet-tools.json
+# Ignore obsolete local artwork until safely consolidated; never commit a second corpus.
 /wwwroot/images/media/covers

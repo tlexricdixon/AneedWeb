@@ -352,6 +352,15 @@ try
     Check(BroadcastService.BuildArtworkFallback("https://cdn.example/cover.jpg", "sam.jpg") == "https://cdn.example/cover.jpg", "Mapped SQL artwork must win over SAM picture fallback.");
     Check(BroadcastService.BuildArtworkFallback(null, "sam cover.jpg") == "/media/covers/sam%20cover.jpg", "Valid SAM picture should map to /media/covers fallback.");
     Check(BroadcastService.BuildArtworkFallback(null, "../sam.jpg") == "/images/station.png", "Invalid SAM picture filenames must fall back to station artwork.");
+    Check(CoverArtwork.Normalize("/images/media/covers/a%20b.jpg") == "/media/covers/a%20b.jpg", "Legacy database paths must use the canonical directory.");
+    Check(CoverArtwork.Normalize("images/media/covers/a b.jpg") == "/media/covers/a%20b.jpg", "Relative legacy paths must be normalized.");
+    Check(CoverArtwork.Normalize("https://aneedstatic.live/images/media/covers/a.jpg") == "/media/covers/a.jpg", "Old station-hosted URLs must use canonical local artwork.");
+    Check(CoverArtwork.Normalize("/media/covers/a%20b.jpg") == "/media/covers/a%20b.jpg", "Canonical URLs must not be double escaped.");
+    Check(CoverArtwork.Normalize("/images/media/covers/%2e%2e%2fsecret.jpg") is null, "Encoded traversal must be rejected.");
+    Check(CoverArtwork.Normalize("javascript:alert(1)") is null, "Unsafe URL schemes must be rejected.");
+    Check(CoverArtwork.Normalize("//unknown.example/a.jpg") is null, "Protocol-relative external URLs must be rejected.");
+    Check(BroadcastService.BuildArtworkFallback("/images/media/covers/../bad.jpg", "sam.jpg") == "/media/covers/sam.jpg", "Invalid mapped artwork must allow the SAM filename fallback.");
+    Check(BroadcastService.BuildArtworkFallback(null, @"..\sam.jpg") == "/images/station.png", "Windows path separators must be rejected even on Linux.");
 
     Console.WriteLine("PASS: Azure SQL catalog identity/search/pagination plus SAM history ordering and artwork fallback checks.");
     Console.WriteLine("PASS: Three-turn DJ rehearsal shares one verified context, retains per-DJ prompts, grows transcript, and handles missing analysis safely.");

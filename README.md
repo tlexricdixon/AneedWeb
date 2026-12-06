@@ -30,3 +30,19 @@ These checks cover deterministic artist IDs, SQL search escaping, pagination bou
 ## Other responsibilities
 
 Live365 metadata and streaming remain managed by `Services/BroadcastService.cs` and the player components. `Data/feed.json` supplies website editorial/news posts. AI analysis, artist biography drafting, Ollama, CLAP import, and PostgreSQL migrations belong in the separate `AneedStaticSystem` repository and are not required to deploy AneedWeb.
+
+
+## Album artwork and standalone AI
+
+The canonical album-cover directory is `wwwroot/media/covers` (public URL `/media/covers/<filename>`). Legacy local cover URLs under `/images/media/covers/` are normalized at the catalog/broadcast boundary; no database update is required for those URLs. External HTTP(S) artwork URLs are retained. Both artwork folders were previously ignored by Git, so a clone cannot recover untracked local images.
+
+From the repository root, inventory and safely consolidate an old local artwork folder:
+
+```powershell
+.\scripts\Consolidate-Covers.ps1
+.\scripts\Consolidate-Covers.ps1 -Apply
+```
+
+The first invocation is read-only. The second copies unique artwork into the canonical directory, verifies file hashes, and removes only verified duplicates from the legacy directory. It never overwrites conflicting images; resolve any conflicts manually before removing the legacy folder. Keep a backup of local artwork and ensure the canonical directory is included in your website deployment; a clean checkout includes only tracked artwork.
+
+`AneedWeb.sln` contains only the website. The removed Baby AI API and its inference tests belong with the separate intelligence service, not the web build. Their former sources remain in Git history. Website regression checks still live under `tests/RepositoryChecks`. The development-only TLex rehearsal calls a separately running loopback HTTP service via `ANEED_TLEX_ENDPOINT`; the website does not compile or launch Baby AI.
